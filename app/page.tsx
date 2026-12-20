@@ -129,7 +129,7 @@ export default async function Home({
 
       <div className="max-w-3xl mx-auto px-4 py-8">
         {/* Total Card */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-2xl p-6 text-white mb-8 shadow-lg">
+        <div className="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-6 text-white mb-8 shadow-lg shadow-indigo-200">
           <p className="text-blue-100 text-sm font-medium">Total Spent</p>
           <p className="text-3xl font-bold mt-1">₹{total.toFixed(2)}</p>
           <p className="text-blue-200 text-sm mt-2">
@@ -221,7 +221,7 @@ export default async function Home({
 
               <button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-medium transition"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-medium transition shadow-md shadow-indigo-100"
               >
                 Add Expense
               </button>
