@@ -38,7 +38,6 @@ async function updateExpense(formData: FormData) {
 
   if (!id || !title || isNaN(amount)) return;
 
-  // Only allow updating own expenses
   await prisma.expense.updateMany({
     where: {
       id,
@@ -85,7 +84,6 @@ export default async function Home({
 }) {
   const session = await auth();
 
-  // Protect the page
   if (!session?.user) {
     redirect("/login");
   }
@@ -107,145 +105,182 @@ export default async function Home({
     : null;
 
   return (
-    <main className="min-h-screen bg-gray-50 py-10 px-4">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
+    <main className="min-h-screen bg-slate-50">
+      {/* Header */}
+      <header className="bg-white border-b border-slate-200">
+        <div className="max-w-3xl mx-auto px-4 py-4 flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold">Expense Tracker</h1>
-            <p className="text-gray-600">
-              Welcome, {session.user.name || session.user.email}
+            <h1 className="text-xl font-bold text-slate-800">Expense Tracker</h1>
+            <p className="text-sm text-slate-500">
+              {session.user.name || session.user.email}
             </p>
           </div>
 
           <form action={logout}>
             <button
               type="submit"
-              className="text-sm bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded-lg"
+              className="text-sm px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
             >
               Logout
             </button>
           </form>
         </div>
+      </header>
 
-        <p className="text-gray-600 mb-8">Total spent: ₹{total.toFixed(2)}</p>
+      <div className="max-w-3xl mx-auto px-4 py-8">
+        {/* Total Card */}
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-2xl p-6 text-white mb-8 shadow-lg">
+          <p className="text-blue-100 text-sm font-medium">Total Spent</p>
+          <p className="text-3xl font-bold mt-1">₹{total.toFixed(2)}</p>
+          <p className="text-blue-200 text-sm mt-2">
+            {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}
+          </p>
+        </div>
 
         {/* Edit Form */}
         {expenseToEdit ? (
-          <form
-            action={updateExpense}
-            className="bg-yellow-50 border border-yellow-200 p-6 rounded-xl shadow mb-8 space-y-4"
-          >
-            <h2 className="text-xl font-semibold">Edit Expense</h2>
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-8">
+            <h2 className="text-lg font-semibold text-slate-800 mb-4">Edit Expense</h2>
 
-            <input type="hidden" name="id" value={expenseToEdit.id} />
+            <form action={updateExpense} className="space-y-4">
+              <input type="hidden" name="id" value={expenseToEdit.id} />
 
-            <input
-              name="title"
-              defaultValue={expenseToEdit.title}
-              className="w-full border rounded-lg px-3 py-2"
-              required
-            />
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">
+                  Title
+                </label>
+                <input
+                  name="title"
+                  defaultValue={expenseToEdit.title}
+                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                />
+              </div>
 
-            <input
-              name="amount"
-              type="number"
-              step="0.01"
-              defaultValue={expenseToEdit.amount}
-              className="w-full border rounded-lg px-3 py-2"
-              required
-            />
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">
+                  Amount (₹)
+                </label>
+                <input
+                  name="amount"
+                  type="number"
+                  step="0.01"
+                  defaultValue={expenseToEdit.amount}
+                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                />
+              </div>
 
-            <div className="flex gap-3">
-              <button
-                type="submit"
-                className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
-              >
-                Update Expense
-              </button>
-
-              <Link
-                href="/"
-                className="flex-1 text-center bg-gray-200 text-gray-800 py-2 rounded-lg hover:bg-gray-300"
-              >
-                Cancel
-              </Link>
-            </div>
-          </form>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="submit"
+                  className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-medium transition"
+                >
+                  Update
+                </button>
+                <Link
+                  href="/"
+                  className="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium transition"
+                >
+                  Cancel
+                </Link>
+              </div>
+            </form>
+          </div>
         ) : (
           /* Add Expense Form */
-          <form
-            action={addExpense}
-            className="bg-white p-6 rounded-xl shadow mb-8 space-y-4"
-          >
-            <h2 className="text-xl font-semibold">Add New Expense</h2>
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-8">
+            <h2 className="text-lg font-semibold text-slate-800 mb-4">Add New Expense</h2>
 
-            <input
-              name="title"
-              placeholder="What did you spend on?"
-              className="w-full border rounded-lg px-3 py-2"
-              required
-            />
+            <form action={addExpense} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">
+                  What did you spend on?
+                </label>
+                <input
+                  name="title"
+                  placeholder="e.g. Lunch, Uber, Shopping..."
+                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                />
+              </div>
 
-            <input
-              name="amount"
-              type="number"
-              step="0.01"
-              placeholder="Amount"
-              className="w-full border rounded-lg px-3 py-2"
-              required
-            />
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">
+                  Amount (₹)
+                </label>
+                <input
+                  name="amount"
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  required
+                />
+              </div>
 
-            <button
-              type="submit"
-              className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700"
-            >
-              Add Expense
-            </button>
-          </form>
+              <button
+                type="submit"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-medium transition"
+              >
+                Add Expense
+              </button>
+            </form>
+          </div>
         )}
 
         {/* Expense List */}
-        <div className="bg-white rounded-xl shadow overflow-hidden">
-          <h2 className="text-xl font-semibold p-4 border-b">Recent Expenses</h2>
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100">
+            <h2 className="text-lg font-semibold text-slate-800">Recent Expenses</h2>
+          </div>
 
           {expenses.length === 0 ? (
-            <p className="p-6 text-gray-500">No expenses yet. Add your first one!</p>
+            <div className="px-6 py-12 text-center">
+              <p className="text-slate-400 text-sm">No expenses yet</p>
+              <p className="text-slate-400 text-sm mt-1">Add your first expense above</p>
+            </div>
           ) : (
-            <ul>
+            <ul className="divide-y divide-slate-100">
               {expenses.map((expense) => (
                 <li
                   key={expense.id}
-                  className="flex justify-between items-center p-4 border-b"
+                  className="px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition"
                 >
                   <div>
-                    <p className="font-medium">{expense.title}</p>
-                    <p className="text-sm text-gray-500">
-                      {new Date(expense.date).toLocaleDateString()}
+                    <p className="font-medium text-slate-800">{expense.title}</p>
+                    <p className="text-sm text-slate-500 mt-0.5">
+                      {new Date(expense.date).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <p className="font-semibold text-red-600">
+                  <div className="flex items-center gap-5">
+                    <p className="font-semibold text-slate-800">
                       ₹{expense.amount.toFixed(2)}
                     </p>
 
-                    <Link
-                      href={`/?edit=${expense.id}`}
-                      className="text-sm text-blue-600 hover:text-blue-800"
-                    >
-                      Edit
-                    </Link>
-
-                    <form action={deleteExpense}>
-                      <input type="hidden" name="id" value={expense.id} />
-                      <button
-                        type="submit"
-                        className="text-sm text-red-500 hover:text-red-700"
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href={`/?edit=${expense.id}`}
+                        className="text-sm text-blue-600 hover:text-blue-700 font-medium"
                       >
-                        Delete
-                      </button>
-                    </form>
+                        Edit
+                      </Link>
+
+                      <form action={deleteExpense}>
+                        <input type="hidden" name="id" value={expense.id} />
+                        <button
+                          type="submit"
+                          className="text-sm text-red-500 hover:text-red-600 font-medium"
+                        >
+                          Delete
+                        </button>
+                      </form>
+                    </div>
                   </div>
                 </li>
               ))}
