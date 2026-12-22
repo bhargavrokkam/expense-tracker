@@ -19,6 +19,7 @@ model Expense {
   id        String   @id @default(cuid())
   title     String
   amount    Float
+  currency  String   @default("INR")
   date      DateTime @default(now())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

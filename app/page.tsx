@@ -3,17 +3,27 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import Link from "next/link";
-import CurrencySelector from "@/components/CurrencySelector";
-import GuestDashboard from "@/components/GuestDashboard";
 
 const currencies = [
-  { code: "INR", symbol: "₹", rate: 1 },
-  { code: "USD", symbol: "$", rate: 0.012 },
-  { code: "EUR", symbol: "€", rate: 0.011 },
-  { code: "GBP", symbol: "£", rate: 0.0095 },
-  { code: "AED", symbol: "د.إ", rate: 0.044 },
-  { code: "SGD", symbol: "S$", rate: 0.016 },
+  { code: "INR", symbol: "₹", name: "Indian Rupee" },
+  { code: "CNY", symbol: "¥", name: "Chinese Yuan" },
+  { code: "JPY", symbol: "¥", name: "Japanese Yen" },
+  { code: "KRW", symbol: "₩", name: "South Korean Won" },
+  { code: "SGD", symbol: "S$", name: "Singapore Dollar" },
+  { code: "MYR", symbol: "RM", name: "Malaysian Ringgit" },
+  { code: "THB", symbol: "฿", name: "Thai Baht" },
+  { code: "IDR", symbol: "Rp", name: "Indonesian Rupiah" },
+  { code: "PHP", symbol: "₱", name: "Philippine Peso" },
+  { code: "VND", symbol: "₫", name: "Vietnamese Dong" },
+  { code: "PKR", symbol: "Rs", name: "Pakistani Rupee" },
+  { code: "BDT", symbol: "৳", name: "Bangladeshi Taka" },
+  { code: "AED", symbol: "د.إ", name: "UAE Dirham" },
+  { code: "SAR", symbol: "﷼", name: "Saudi Riyal" },
 ];
+
+function getCurrencySymbol(code: string) {
+  return currencies.find((c) => c.code === code)?.symbol || code;
+}
 
 async function addExpense(formData: FormData) {
   "use server";
@@ -23,13 +33,15 @@ async function addExpense(formData: FormData) {
 
   const title = formData.get("title") as string;
   const amount = parseFloat(formData.get("amount") as string);
+  const currency = formData.get("currency") as string;
 
-  if (!title || isNaN(amount)) return;
+  if (!title || isNaN(amount) || !currency) return;
 
   await prisma.expense.create({
     data: {
       title,
       amount,
+      currency,
       userId: session.user.id,
     },
   });
@@ -46,12 +58,20 @@ async function updateExpense(formData: FormData) {
   const id = formData.get("id") as string;
   const title = formData.get("title") as string;
   const amount = parseFloat(formData.get("amount") as string);
+  const currency = formData.get("currency") as string;
 
-  if (!id || !title || isNaN(amount)) return;
+  if (!id || !title || isNaN(amount) || !currency) return;
 
   await prisma.expense.updateMany({
-    where: { id, userId: session.user.id },
-    data: { title, amount },
+    where: {
+      id,
+      userId: session.user.id,
+    },
+    data: {
+      title,
+      amount,
+      currency,
+    },
   });
 
   revalidatePath("/");
@@ -68,7 +88,10 @@ async function deleteExpense(formData: FormData) {
   if (!id) return;
 
   await prisma.expense.deleteMany({
-    where: { id, userId: session.user.id },
+    where: {
+      id,
+      userId: session.user.id,
+    },
   });
 
   revalidatePath("/");
@@ -76,127 +99,125 @@ async function deleteExpense(formData: FormData) {
 
 async function logout() {
   "use server";
-  await signOut({ redirectTo: "/" });
+  await signOut({ redirectTo: "/login" });
 }
 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ edit?: string; currency?: string }>;
+  searchParams: Promise<{ edit?: string }>;
 }) {
   const session = await auth();
 
-  // If not logged in → show Guest Mode
   if (!session?.user) {
-    return <GuestDashboard />;
+    redirect("/login");
   }
 
-  // ===== Logged-in user logic =====
   const params = await searchParams;
   const editId = params.edit;
-  const currencyCode = params.currency || "INR";
-
-  const selectedCurrency =
-    currencies.find((c) => c.code === currencyCode) || currencies[0];
 
   const expenses = await prisma.expense.findMany({
-    where: { userId: session.user.id },
+    where: {
+      userId: session.user.id,
+    },
     orderBy: { date: "desc" },
   });
 
   const total = expenses.reduce((sum, e) => sum + e.amount, 0);
-
-  const now = new Date();
-  const thisMonthTotal = expenses
-    .filter((e) => {
-      const d = new Date(e.date);
-      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-    })
-    .reduce((sum, e) => sum + e.amount, 0);
-
-  const format = (amount: number) =>
-    `${selectedCurrency.symbol}${(amount * selectedCurrency.rate).toFixed(2)}`;
 
   const expenseToEdit = editId
     ? expenses.find((e) => e.id === editId)
     : null;
 
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-violet-50/40">
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-sm border-b border-indigo-100">
         <div className="max-w-3xl mx-auto px-4 py-4 flex justify-between items-center">
           <div>
-            <h1 className="text-xl font-bold text-indigo-700">Expense Tracker</h1>
+            <h1 className="text-xl font-bold text-indigo-800">Expense Tracker</h1>
             <p className="text-sm text-slate-500">
               {session.user.name || session.user.email}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <CurrencySelector />
-            <form action={logout}>
-              <button
-                type="submit"
-                className="text-sm px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition"
-              >
-                Logout
-              </button>
-            </form>
-          </div>
+          <form action={logout}>
+            <button
+              type="submit"
+              className="text-sm px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition"
+            >
+              Logout
+            </button>
+          </form>
         </div>
       </header>
 
       <div className="max-w-3xl mx-auto px-4 py-8">
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-          <div className="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-6 text-white shadow-lg shadow-indigo-200">
-            <p className="text-indigo-100 text-sm font-medium">This Month</p>
-            <p className="text-3xl font-bold mt-1">{format(thisMonthTotal)}</p>
-            <p className="text-indigo-200 text-sm mt-2">
-              {now.toLocaleString("default", { month: "long", year: "numeric" })}
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl p-6 border border-indigo-100 shadow-sm">
-            <p className="text-slate-500 text-sm font-medium">All Time Total</p>
-            <p className="text-3xl font-bold text-slate-800 mt-1">{format(total)}</p>
-            <p className="text-slate-400 text-sm mt-2">
-              {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}
-            </p>
-          </div>
+        {/* Total Card */}
+        <div className="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-6 text-white mb-8 shadow-lg shadow-indigo-200">
+          <p className="text-indigo-100 text-sm font-medium">Total Spent</p>
+          <p className="text-3xl font-bold mt-1">₹{total.toFixed(2)}</p>
+          <p className="text-indigo-200 text-sm mt-2">
+            {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}
+          </p>
         </div>
 
-        {/* Edit / Add Form */}
+        {/* Edit Form */}
         {expenseToEdit ? (
           <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-sm border border-indigo-100 p-6 mb-8">
             <h2 className="text-lg font-semibold text-slate-800 mb-4">Edit Expense</h2>
+
             <form action={updateExpense} className="space-y-4">
               <input type="hidden" name="id" value={expenseToEdit.id} />
-              <input
-                name="title"
-                defaultValue={expenseToEdit.title}
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                required
-              />
-              <input
-                name="amount"
-                type="number"
-                step="0.01"
-                defaultValue={expenseToEdit.amount}
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                required
-              />
-              <div className="flex gap-3">
+
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Title</label>
+                <input
+                  name="title"
+                  defaultValue={expenseToEdit.title}
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Amount</label>
+                <input
+                  name="amount"
+                  type="number"
+                  step="0.01"
+                  defaultValue={expenseToEdit.amount}
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Currency</label>
+                <select
+                  name="currency"
+                  defaultValue={expenseToEdit.currency}
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  required
+                >
+                  {currencies.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.symbol} {c.code} – {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex gap-3 pt-2">
                 <button
                   type="submit"
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-medium"
+                  className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-medium transition"
                 >
                   Update
                 </button>
                 <Link
                   href="/"
-                  className="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium"
+                  className="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium transition"
                 >
                   Cancel
                 </Link>
@@ -204,26 +225,54 @@ export default async function Home({
             </form>
           </div>
         ) : (
+          /* Add Expense Form */
           <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-sm border border-indigo-100 p-6 mb-8">
             <h2 className="text-lg font-semibold text-slate-800 mb-4">Add New Expense</h2>
+
             <form action={addExpense} className="space-y-4">
-              <input
-                name="title"
-                placeholder="What did you spend on?"
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                required
-              />
-              <input
-                name="amount"
-                type="number"
-                step="0.01"
-                placeholder="Amount"
-                className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                required
-              />
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">
+                  What did you spend on?
+                </label>
+                <input
+                  name="title"
+                  placeholder="e.g. Lunch, Uber, Shopping..."
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Amount</label>
+                <input
+                  name="amount"
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Currency</label>
+                <select
+                  name="currency"
+                  defaultValue="INR"
+                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  required
+                >
+                  {currencies.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.symbol} {c.code} – {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <button
                 type="submit"
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-medium shadow-md shadow-indigo-100"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-medium transition shadow-md shadow-indigo-100"
               >
                 Add Expense
               </button>
@@ -238,11 +287,12 @@ export default async function Home({
           </div>
 
           {expenses.length === 0 ? (
-            <div className="px-6 py-12 text-center text-slate-400 text-sm">
-              No expenses yet
+            <div className="px-6 py-12 text-center">
+              <p className="text-slate-400 text-sm">No expenses yet</p>
+              <p className="text-slate-400 text-sm mt-1">Add your first expense above</p>
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-indigo-50">
               {expenses.map((expense) => (
                 <li
                   key={expense.id}
@@ -258,25 +308,31 @@ export default async function Home({
                       })}
                     </p>
                   </div>
+
                   <div className="flex items-center gap-5">
                     <p className="font-semibold text-slate-800">
-                      {format(expense.amount)}
+                      {getCurrencySymbol(expense.currency)}
+                      {expense.amount.toFixed(2)}
                     </p>
-                    <Link
-                      href={`/?edit=${expense.id}&currency=${currencyCode}`}
-                      className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
-                    >
-                      Edit
-                    </Link>
-                    <form action={deleteExpense}>
-                      <input type="hidden" name="id" value={expense.id} />
-                      <button
-                        type="submit"
-                        className="text-sm text-red-500 hover:text-red-600 font-medium"
+
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href={`/?edit=${expense.id}`}
+                        className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
                       >
-                        Delete
-                      </button>
-                    </form>
+                        Edit
+                      </Link>
+
+                      <form action={deleteExpense}>
+                        <input type="hidden" name="id" value={expense.id} />
+                        <button
+                          type="submit"
+                          className="text-sm text-red-500 hover:text-red-600 font-medium"
+                        >
+                          Delete
+                        </button>
+                      </form>
+                    </div>
                   </div>
                 </li>
               ))}
