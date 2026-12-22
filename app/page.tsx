@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import Link from "next/link";
 
+const GUEST_USER_ID = "cmxyl3li80000tlkck50rohx2";
+
 const currencies = [
   { code: "INR", symbol: "₹", name: "Indian Rupee" },
   { code: "CNY", symbol: "¥", name: "Chinese Yuan" },
@@ -29,7 +31,7 @@ async function addExpense(formData: FormData) {
   "use server";
 
   const session = await auth();
-  if (!session?.user?.id) return;
+  const userId = session?.user?.id || GUEST_USER_ID;
 
   const title = formData.get("title") as string;
   const amount = parseFloat(formData.get("amount") as string);
@@ -42,7 +44,7 @@ async function addExpense(formData: FormData) {
       title,
       amount,
       currency,
-      userId: session.user.id,
+      userId,
     },
   });
 
@@ -53,7 +55,7 @@ async function updateExpense(formData: FormData) {
   "use server";
 
   const session = await auth();
-  if (!session?.user?.id) return;
+  const userId = session?.user?.id || GUEST_USER_ID;
 
   const id = formData.get("id") as string;
   const title = formData.get("title") as string;
@@ -65,7 +67,7 @@ async function updateExpense(formData: FormData) {
   await prisma.expense.updateMany({
     where: {
       id,
-      userId: session.user.id,
+      userId,
     },
     data: {
       title,
@@ -82,7 +84,7 @@ async function deleteExpense(formData: FormData) {
   "use server";
 
   const session = await auth();
-  if (!session?.user?.id) return;
+  const userId = session?.user?.id || GUEST_USER_ID;
 
   const id = formData.get("id") as string;
   if (!id) return;
@@ -90,7 +92,7 @@ async function deleteExpense(formData: FormData) {
   await prisma.expense.deleteMany({
     where: {
       id,
-      userId: session.user.id,
+      userId,
     },
   });
 
@@ -99,7 +101,7 @@ async function deleteExpense(formData: FormData) {
 
 async function logout() {
   "use server";
-  await signOut({ redirectTo: "/login" });
+  await signOut({ redirectTo: "/" });
 }
 
 export default async function Home({
@@ -108,18 +110,13 @@ export default async function Home({
   searchParams: Promise<{ edit?: string }>;
 }) {
   const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
   const params = await searchParams;
   const editId = params.edit;
 
+  const userId = session?.user?.id || GUEST_USER_ID;
+
   const expenses = await prisma.expense.findMany({
-    where: {
-      userId: session.user.id,
-    },
+    where: { userId },
     orderBy: { date: "desc" },
   });
 
@@ -137,18 +134,39 @@ export default async function Home({
           <div>
             <h1 className="text-xl font-bold text-indigo-800">Expense Tracker</h1>
             <p className="text-sm text-slate-500">
-              {session.user.name || session.user.email}
+              {session?.user
+                ? session.user.name || session.user.email
+                : "Using as Guest"}
             </p>
           </div>
 
-          <form action={logout}>
-            <button
-              type="submit"
-              className="text-sm px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition"
-            >
-              Logout
-            </button>
-          </form>
+          <div className="flex items-center gap-3">
+            {session?.user ? (
+              <form action={logout}>
+                <button
+                  type="submit"
+                  className="text-sm px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition"
+                >
+                  Logout
+                </button>
+              </form>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="text-sm px-4 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 transition"
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  className="text-sm px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition"
+                >
+                  Register
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -159,6 +177,7 @@ export default async function Home({
           <p className="text-3xl font-bold mt-1">₹{total.toFixed(2)}</p>
           <p className="text-indigo-200 text-sm mt-2">
             {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}
+            {!session?.user && " (Guest mode)"}
           </p>
         </div>
 
