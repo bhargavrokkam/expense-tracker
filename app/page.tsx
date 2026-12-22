@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import Link from "next/link";
 import CurrencySelector from "@/components/CurrencySelector";
+import GuestDashboard from "@/components/GuestDashboard";
 
 const currencies = [
   { code: "INR", symbol: "₹", rate: 1 },
@@ -75,7 +76,7 @@ async function deleteExpense(formData: FormData) {
 
 async function logout() {
   "use server";
-  await signOut({ redirectTo: "/login" });
+  await signOut({ redirectTo: "/" });
 }
 
 export default async function Home({
@@ -84,8 +85,13 @@ export default async function Home({
   searchParams: Promise<{ edit?: string; currency?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/login");
 
+  // If not logged in → show Guest Mode
+  if (!session?.user) {
+    return <GuestDashboard />;
+  }
+
+  // ===== Logged-in user logic =====
   const params = await searchParams;
   const editId = params.edit;
   const currencyCode = params.currency || "INR";
@@ -182,10 +188,16 @@ export default async function Home({
                 required
               />
               <div className="flex gap-3">
-                <button type="submit" className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-medium">
+                <button
+                  type="submit"
+                  className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-medium"
+                >
                   Update
                 </button>
-                <Link href="/" className="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium">
+                <Link
+                  href="/"
+                  className="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-medium"
+                >
                   Cancel
                 </Link>
               </div>
@@ -232,7 +244,10 @@ export default async function Home({
           ) : (
             <ul className="divide-y divide-slate-100">
               {expenses.map((expense) => (
-                <li key={expense.id} className="px-6 py-4 flex items-center justify-between hover:bg-indigo-50/50 transition">
+                <li
+                  key={expense.id}
+                  className="px-6 py-4 flex items-center justify-between hover:bg-indigo-50/50 transition"
+                >
                   <div>
                     <p className="font-medium text-slate-800">{expense.title}</p>
                     <p className="text-sm text-slate-500 mt-0.5">
@@ -244,13 +259,21 @@ export default async function Home({
                     </p>
                   </div>
                   <div className="flex items-center gap-5">
-                    <p className="font-semibold text-slate-800">{format(expense.amount)}</p>
-                    <Link href={`/?edit=${expense.id}&currency=${currencyCode}`} className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">
+                    <p className="font-semibold text-slate-800">
+                      {format(expense.amount)}
+                    </p>
+                    <Link
+                      href={`/?edit=${expense.id}&currency=${currencyCode}`}
+                      className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+                    >
                       Edit
                     </Link>
                     <form action={deleteExpense}>
                       <input type="hidden" name="id" value={expense.id} />
-                      <button type="submit" className="text-sm text-red-500 hover:text-red-600 font-medium">
+                      <button
+                        type="submit"
+                        className="text-sm text-red-500 hover:text-red-600 font-medium"
+                      >
                         Delete
                       </button>
                     </form>
